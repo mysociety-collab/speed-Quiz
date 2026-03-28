@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>즐거운 교실 스피드 퀴즈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap');
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #f0f9ff; /* 밝은 파스텔 하늘색 */
+        }
+        .pastel-card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 2rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+        .timer-critical {
+            color: #ef4444;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- 설정 화면 (Screen 1) -->
+    <div id="setup-screen" class="w-full max-w-2xl pastel-card p-8 animate__animated animate__fadeIn">
+        <h1 class="text-3xl font-extrabold text-center text-blue-500 mb-8">🏫 스피드 퀴즈 설정</h1>
+        
+        <div class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-2">모둠 수 (1~8)</label>
+                    <select id="team-count" class="w-full p-3 border-2 border-blue-100 rounded-xl focus:border-blue-300 outline-none">
+                        <option value="1">1모둠</option><option value="2">2모둠</option>
+                        <option value="3">3모둠</option><option value="4" selected>4모둠</option>
+                        <option value="5">5모둠</option><option value="6">6모둠</option>
+                        <option value="7">7모둠</option><option value="8">8모둠</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-2">문제 수 (모둠당)</label>
+                    <select id="quiz-count" class="w-full p-3 border-2 border-blue-100 rounded-xl focus:border-blue-300 outline-none">
+                        <option value="5">5문제</option><option value="10" selected>10문제</option>
+                        <option value="15">15문제</option><option value="20">20문제</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-gray-600 mb-2">낱말 데이터 (쉼표로 구분)</label>
+                <textarea id="word-data" rows="4" class="w-full p-4 border-2 border-blue-100 rounded-xl focus:border-blue-300 outline-none" placeholder="사과, 포도, 자동차, 학교, 연필..."></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-2">제한 시간 (분)</label>
+                    <select id="limit-min" class="w-full p-3 border-2 border-blue-100 rounded-xl focus:border-blue-300 outline-none">
+                        <option value="0">0분</option><option value="1" selected>1분</option>
+                        <option value="2">2분</option><option value="3">3분</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-2">제한 시간 (초)</label>
+                    <select id="limit-sec" class="w-full p-3 border-2 border-blue-100 rounded-xl focus:border-blue-300 outline-none">
+                        <option value="0" selected>0초</option><option value="10">10초</option>
+                        <option value="30">30초</option><option value="45">45초</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="saveSettings()" class="w-full bg-blue-400 hover:bg-blue-500 text-white font-bold py-4 rounded-2xl shadow-lg transition-all transform hover:-translate-y-1">
+                설정 완료 및 게임 준비
+            </button>
+        </div>
+    </div>
+
+    <!-- 모둠 선택 화면 (Screen 2) -->
+    <div id="selection-screen" class="hidden w-full max-w-4xl text-center animate__animated animate__fadeIn">
+        <h2 class="text-4xl font-bold text-blue-600 mb-10">문제를 선택할 모둠을 클릭하세요!</h2>
+        <div id="team-grid" class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-10">
+            <!-- 자바스크립트로 생성됨 -->
+        </div>
+        <button onclick="goBackToSetup()" class="text-gray-400 underline hover:text-gray-600">설정 다시하기</button>
+    </div>
+
+    <!-- 게임 진행 화면 (Screen 3) -->
+    <div id="game-screen" class="hidden w-full max-w-3xl pastel-card p-10 text-center animate__animated animate__zoomIn">
+        <div class="flex justify-between items-start mb-8">
+            <div class="text-left">
+                <span id="current-team-label" class="bg-blue-100 text-blue-600 px-4 py-1 rounded-full text-sm font-bold">1모둠 진행중</span>
+                <div class="text-5xl font-black text-gray-800 mt-2">Score: <span id="score">0</span></div>
+            </div>
+            <div id="timer-display" class="text-6xl font-mono font-bold text-gray-700 bg-gray-100 px-6 py-3 rounded-2xl">
+                00:00
+            </div>
+        </div>
+
+        <div id="quiz-area" class="bg-white border-4 border-dashed border-blue-200 rounded-3xl h-64 flex items-center justify-center mb-10">
+            <div id="quiz-word" class="text-7xl font-bold text-gray-800">준비!</div>
+        </div>
+
+        <div id="game-controls" class="grid grid-cols-1 gap-4">
+            <button id="start-btn" onclick="startQuiz()" class="bg-green-400 hover:bg-green-500 text-white text-3xl font-bold py-6 rounded-2xl shadow-lg">
+                게임 시작!
+            </button>
+            <div id="active-btns" class="hidden grid grid-cols-2 gap-4">
+                <button onclick="handlePass()" class="bg-orange-300 hover:bg-orange-400 text-white text-2xl font-bold py-6 rounded-2xl shadow-lg">통과 (Pass)</button>
+                <button onclick="handleCorrect()" class="bg-blue-400 hover:bg-blue-500 text-white text-2xl font-bold py-6 rounded-2xl shadow-lg">정답!</button>
+            </div>
+        </div>
+
+        <div class="mt-10 flex justify-between">
+            <button onclick="exitGame()" class="text-red-300 hover:text-red-500 font-bold">포기하고 나가기</button>
+            <div class="text-gray-400 font-bold"><span id="word-counter">0</span> / <span id="total-word-limit">0</span></div>
+        </div>
+    </div>
+
+    <!-- 결과 안내 모달 -->
+    <div id="result-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-10 text-center max-w-sm w-full">
+            <h3 class="text-3xl font-bold mb-4">시간 종료!</h3>
+            <p class="text-xl mb-6">최종 점수: <span id="final-score" class="font-bold text-blue-500">0</span>점</p>
+            <button onclick="closeResult()" class="w-full bg-blue-500 text-white py-3 rounded-xl font-bold">모둠 선택으로 이동</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 상태 관리 ---
+        let config = {
+            teamCount: 4,
+            quizPerTeam: 10,
+            allWords: [],
+            totalSeconds: 60
+        };
+
+        let gameState = {
+            currentTeam: 0,
+            currentWords: [],
+            currentIndex: 0,
+            score: 0,
+            timeLeft: 0,
+            timer: null,
+            isPaused: true,
+            completedTeams: new Set()
+        };
+
+        // --- 오디오 시스템 (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(freq, type, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const beep = () => playSound(880, 'sine', 0.1);
+        const warningBeep = () => playSound(1200, 'square', 0.15);
+        const endSound = () => {
+            playSound(440, 'triangle', 0.2);
+            setTimeout(() => playSound(330, 'triangle', 0.2), 200);
+            setTimeout(() => playSound(220, 'triangle', 0.5), 400);
+        };
+
+        // --- 화면 전환 ---
+        function showScreen(id) {
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('selection-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        // --- 설정 로직 ---
+        function saveSettings() {
+            const rawWords = document.getElementById('word-data').value;
+            if (!rawWords.trim()) {
+                alert("낱말을 입력해 주세요!");
+                return;
+            }
+
+            config.teamCount = parseInt(document.getElementById('team-count').value);
+            config.quizPerTeam = parseInt(document.getElementById('quiz-count').value);
+            config.allWords = rawWords.split(',').map(w => w.trim()).filter(w => w !== "");
+            config.totalSeconds = (parseInt(document.getElementById('limit-min').value) * 60) + parseInt(document.getElementById('limit-sec').value);
+
+            if (config.allWords.length < config.quizPerTeam) {
+                alert(`입력된 낱말이 부족합니다! 최소 ${config.quizPerTeam}개가 필요합니다.`);
+                return;
+            }
+
+            renderTeamGrid();
+            showScreen('selection-screen');
+        }
+
+        function renderTeamGrid() {
+            const grid = document.getElementById('team-grid');
+            grid.innerHTML = '';
+            for (let i = 1; i <= config.teamCount; i++) {
+                const isDone = gameState.completedTeams.has(i);
+                const btn = document.createElement('button');
+                btn.className = `p-8 rounded-3xl shadow-md transition-all transform hover:scale-105 flex flex-col items-center justify-center ${isDone ? 'bg-gray-200 opacity-50 cursor-not-allowed' : 'bg-white hover:bg-blue-50'}`;
+                btn.innerHTML = `
+                    <span class="text-4xl mb-2">${isDone ? '✅' : '👥'}</span>
+                    <span class="text-xl font-bold text-gray-700">${i}모둠</span>
+                `;
+                if (!isDone) {
+                    btn.onclick = () => initTeamGame(i);
+                }
+                grid.appendChild(btn);
+            }
+        }
+
+        // --- 게임 로직 ---
+        function initTeamGame(teamId) {
+            gameState.currentTeam = teamId;
+            gameState.score = 0;
+            gameState.timeLeft = config.totalSeconds;
+            gameState.isPaused = true;
+            gameState.currentIndex = 0;
+            
+            // 문제 섞기
+            gameState.currentWords = [...config.allWords]
+                .sort(() => Math.random() - 0.5)
+                .slice(0, config.quizPerTeam);
+
+            document.getElementById('current-team-label').innerText = `${teamId}모둠 진행중`;
+            document.getElementById('score').innerText = '0';
+            document.getElementById('quiz-word').innerText = '준비!';
+            document.getElementById('word-counter').innerText = '0';
+            document.getElementById('total-word-limit').innerText = config.quizPerTeam;
+            updateTimerDisplay();
+
+            document.getElementById('start-btn').classList.remove('hidden');
+            document.getElementById('active-btns').classList.add('hidden');
+            
+            showScreen('game-screen');
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(gameState.timeLeft / 60);
+            const s = gameState.timeLeft % 60;
+            const display = document.getElementById('timer-display');
+            display.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            
+            if (gameState.timeLeft <= 10 && gameState.timeLeft > 0) {
+                display.classList.add('timer-critical');
+            } else {
+                display.classList.remove('timer-critical');
+            }
+        }
+
+        function startQuiz() {
+            gameState.isPaused = false;
+            document.getElementById('start-btn').classList.add('hidden');
+            document.getElementById('active-btns').classList.remove('hidden');
+            
+            showWord();
+            
+            gameState.timer = setInterval(() => {
+                if (!gameState.isPaused) {
+                    gameState.timeLeft--;
+                    updateTimerDisplay();
+
+                    if (gameState.timeLeft <= 10 && gameState.timeLeft > 0) {
+                        warningBeep();
+                    }
+
+                    if (gameState.timeLeft <= 0) {
+                        finishGame();
+                    }
+                }
+            }, 1000);
+        }
+
+        function showWord() {
+            const wordArea = document.getElementById('quiz-word');
+            wordArea.innerText = gameState.currentWords[gameState.currentIndex];
+            document.getElementById('word-counter').innerText = gameState.currentIndex + 1;
+            
+            // 애니메이션 리셋
+            const card = document.getElementById('quiz-area');
+            card.classList.remove('animate__animated', 'animate__headShake');
+            void card.offsetWidth;
+            card.classList.add('animate__animated', 'animate__headShake');
+        }
+
+        function handleCorrect() {
+            if (gameState.isPaused) return;
+            beep();
+            gameState.score++;
+            document.getElementById('score').innerText = gameState.score;
+            nextStep();
+        }
+
+        function handlePass() {
+            if (gameState.isPaused) return;
+            nextStep();
+        }
+
+        function nextStep() {
+            gameState.currentIndex++;
+            if (gameState.currentIndex < gameState.currentWords.length) {
+                showWord();
+            } else {
+                finishGame();
+            }
+        }
+
+        function finishGame() {
+            clearInterval(gameState.timer);
+            gameState.isPaused = true;
+            endSound();
+            
+            document.getElementById('final-score').innerText = gameState.score;
+            document.getElementById('result-modal').classList.remove('hidden');
+            gameState.completedTeams.add(gameState.currentTeam);
+        }
+
+        function closeResult() {
+            document.getElementById('result-modal').classList.add('hidden');
+            renderTeamGrid();
+            showScreen('selection-screen');
+        }
+
+        function exitGame() {
+            clearInterval(gameState.timer);
+            showScreen('selection-screen');
+        }
+
+        function goBackToSetup() {
+            if(confirm("모든 설정과 진행 상황이 초기화됩니다. 계속하시겠습니까?")) {
+                gameState.completedTeams.clear();
+                showScreen('setup-screen');
+            }
+        }
+    </script>
+</body>
+</html>
